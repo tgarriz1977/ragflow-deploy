@@ -1,0 +1,163 @@
+# Based on docker compose .env file
+# Customizado para cluster ARBA — RKE2, LB externo sin TLS
+
+global:
+  repo: ""
+  imagePullSecrets: []
+
+env:
+  DOC_ENGINE: elasticsearch
+
+  STACK_VERSION: "8.11.3"
+  ELASTIC_PASSWORD: infini_rag_flow_helm
+
+  MYSQL_PASSWORD: infini_rag_flow_helm
+  MYSQL_DBNAME: rag_flow
+
+  MINIO_ROOT_USER: rag_flow
+  MINIO_PASSWORD: infini_rag_flow_helm
+
+  REDIS_PASSWORD: infini_rag_flow_helm
+
+  TZ: "America/Argentina/Buenos_Aires"
+
+  MAX_CONTENT_LENGTH: "268435456"  # 256 MB
+  DOC_BULK_SIZE: 4
+  EMBEDDING_BATCH_SIZE: 16
+
+ragflow:
+  image:
+    repository: infiniflow/ragflow
+    tag: v0.25.5
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+  service_conf:
+  llm_factories:
+  deployment:
+    strategy: {}
+    resources:
+      limits:
+        cpu: "4"
+        memory: 8Gi
+      requests:
+        cpu: "2"
+        memory: 4Gi
+  service:
+    type: ClusterIP
+  admin:
+    enabled: true
+    port: 9381
+    serviceType: ClusterIP
+  api:
+    service:
+      enabled: true
+      type: ClusterIP
+
+infinity:
+  enabled: false  # Usamos ElasticSearch
+
+elasticsearch:
+  image:
+    repository: elasticsearch
+    tag: "8.11.3"
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+  initContainers:
+    alpine:
+      repository: alpine
+      tag: latest
+      pullPolicy: IfNotPresent
+    busybox:
+      repository: busybox
+      tag: latest
+      pullPolicy: IfNotPresent
+  storage:
+    className: ""
+    capacity: 20Gi
+  deployment:
+    strategy: {}
+    resources:
+      requests:
+        cpu: "2"
+        memory: 8Gi
+      limits:
+        cpu: "4"
+        memory: 16Gi
+  service:
+    type: ClusterIP
+
+opensearch:
+  enabled: false
+
+minio:
+  enabled: true
+  image:
+    repository: quay.io/minio/minio
+    tag: RELEASE.2023-12-20T01-00-02Z
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+  storage:
+    className: ""
+    capacity: 10Gi
+  deployment:
+    strategy: {}
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+  service:
+    type: ClusterIP
+
+mysql:
+  enabled: true
+  image:
+    repository: mysql
+    tag: 8.0.39
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+  storage:
+    className: ""
+    capacity: 10Gi
+  deployment:
+    strategy: {}
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+  service:
+    type: ClusterIP
+
+redis:
+  enabled: true
+  image:
+    repository: valkey/valkey
+    tag: 8
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+  storage:
+    className: ""
+    capacity: 5Gi
+  persistence:
+    enabled: true
+  deployment:
+    strategy: {}
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+  service:
+    type: ClusterIP
+
+ingress:
+  enabled: false
+  className: "nginx"
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 256m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+  hosts:
+    - host: ragflow.test.arba.gov.ar
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
